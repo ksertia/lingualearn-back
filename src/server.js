@@ -32,6 +32,11 @@ require('./utils/cron');
 
 const app = express();
 
+// Le serveur tourne derrière un reverse proxy (nginx) qui ajoute X-Forwarded-For.
+// "1" = faire confiance au premier hop uniquement, pour que req.ip et express-rate-limit
+// utilisent la vraie IP du client au lieu de l'IP interne du proxy.
+app.set('trust proxy', 1);
+
 // =====================
 // Ports
 // =====================
