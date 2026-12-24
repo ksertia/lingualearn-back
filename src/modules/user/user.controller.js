@@ -1,5 +1,7 @@
 const { asyncHandler } = require('../../middleware/asyncHandler');
 const { userService } = require('./user.service');
+const { AppError } = require('../../middleware/errorHandler');
+const { updateProfileSchema } = require('./user.schema');
 
 const userController = {
     // Récupérer tous les utilisateurs (admin seulement — allowRoles sur la route)
@@ -54,11 +56,17 @@ const userController = {
         });
     }),
     
-    // Mettre à jour un utilisateur
+    // Mettre à jour un utilisateur (ou son propre profil via /me)
     updateUser: asyncHandler(async (req, res) => {
-        const { id } = req.params;
-        const updatedUser = await userService.updateUser(id, req.body, req.user.id, req.user.accountType);
-        
+        const id = req.params.id || req.user.id;
+
+        const parsed = updateProfileSchema.safeParse(req.body);
+        if (!parsed.success) {
+            throw new AppError(400, parsed.error.issues[0]?.message || 'Invalid data');
+        }
+
+        const updatedUser = await userService.updateUser(id, parsed.data, req.user.id, req.user.accountType);
+
         res.json({
             success: true,
             message: 'User updated successfully',

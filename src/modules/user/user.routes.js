@@ -66,7 +66,7 @@ router.get('/my-progress', (req, res, next) => { res.set('Cache-Control', 'no-st
  *     tags:
  *       - Users
  *     summary: Update current user
- *     description: Update the authenticated user's information
+ *     description: Update the authenticated user's own profile (firstName, lastName, email, phone, username). Au moins un champ doit être fourni.
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -76,14 +76,22 @@ router.get('/my-progress', (req, res, next) => { res.set('Cache-Control', 'no-st
  *           schema:
  *             type: object
  *             properties:
+ *               firstName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
  *               username:
  *                 type: string
  *               email:
  *                 type: string
  *                 format: email
+ *               phone:
+ *                 type: string
  *     responses:
  *       200:
  *         description: User successfully updated
+ *       400:
+ *         description: Email/phone/username déjà utilisé, ou aucun champ valide fourni
  *       401:
  *         description: Unauthorized
  */
@@ -265,14 +273,22 @@ router.get('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *           schema:
  *             type: object
  *             properties:
+ *               firstName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
  *               username:
  *                 type: string
  *               email:
  *                 type: string
  *                 format: email
+ *               phone:
+ *                 type: string
  *     responses:
  *       200:
  *         description: User successfully updated
+ *       400:
+ *         description: Email/phone/username déjà utilisé, ou aucun champ valide fourni
  *       401:
  *         description: Unauthorized
  *       403:

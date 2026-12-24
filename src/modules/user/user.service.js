@@ -209,7 +209,7 @@ class UserService {
     // isActive, isVerified, subscriptionEndsAt) au self-service : même agissant sur son propre
     // compte, un learner/sub_account_learner ne peut pas s'auto-promouvoir ni se réactiver/désactiver.
     async updateUser(id, data, requesterId, requesterAccountType) {
-        const existingUser = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } });
+        const existingUser = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, email: true, phone: true } });
         if (!existingUser) throw new AppError(404, 'User not found');
 
         const isPrivileged = ['admin', 'plateform_manager'].includes(requesterAccountType);
@@ -222,18 +222,46 @@ class UserService {
             updateData.username = data.username;
         }
 
+        if (data.email !== undefined && data.email !== existingUser.email) {
+            const taken = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
+            if (taken) throw new AppError(400, 'Email already in use');
+            updateData.email = data.email;
+        }
+
+        if (data.phone !== undefined && data.phone !== existingUser.phone) {
+            const taken = await prisma.user.findUnique({ where: { phone: data.phone }, select: { id: true } });
+            if (taken) throw new AppError(400, 'Phone already in use');
+            updateData.phone = data.phone;
+        }
+
         if (isPrivileged) {
             ['accountType', 'isActive', 'isVerified', 'firstLogin', 'subscriptionEndsAt'].forEach(f => {
                 if (data[f] !== undefined) updateData[f] = data[f];
             });
         }
 
-        if (Object.keys(updateData).length === 0) throw new AppError(400, 'No valid fields to update');
+        const profileData = {};
+        if (data.firstName !== undefined) profileData.firstName = data.firstName;
+        if (data.lastName !== undefined) profileData.lastName = data.lastName;
 
-        const updated = await prisma.user.update({
-            where: { id }, data: updateData,
-            select: { id: true, email: true, phone: true, username: true, accountType: true, isVerified: true, isActive: true, firstLogin: true, subscriptionEndsAt: true }
-        });
+        if (Object.keys(updateData).length === 0 && Object.keys(profileData).length === 0) {
+            throw new AppError(400, 'No valid fields to update');
+        }
+
+        const [updated] = await prisma.$transaction([
+            prisma.user.update({
+                where: { id },
+                data: updateData,
+                select: { id: true, email: true, phone: true, username: true, accountType: true, isVerified: true, isActive: true, firstLogin: true, subscriptionEndsAt: true }
+            }),
+            ...(Object.keys(profileData).length > 0 ? [
+                prisma.profile.upsert({
+                    where: { userId: id },
+                    create: { userId: id, firstName: profileData.firstName || '', lastName: profileData.lastName || '', ...profileData },
+                    update: profileData,
+                })
+            ] : [])
+        ]);
 
         await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`);
         return updated;
