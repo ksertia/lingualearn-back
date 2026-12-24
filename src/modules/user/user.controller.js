@@ -2,6 +2,7 @@ const { asyncHandler } = require('../../middleware/asyncHandler');
 const { userService } = require('./user.service');
 const { AppError } = require('../../middleware/errorHandler');
 const { updateProfileSchema } = require('./user.schema');
+const { logger } = require('../../utils/logger');
 
 const userController = {
     // Récupérer tous les utilisateurs (admin seulement — allowRoles sur la route)
@@ -59,6 +60,8 @@ const userController = {
     // Mettre à jour un utilisateur (ou son propre profil via /me)
     updateUser: asyncHandler(async (req, res) => {
         const id = req.params.id || req.user.id;
+
+        logger.info(`PUT /users/${req.params.id || 'me'} body brut reçu: ${JSON.stringify(req.body)}`);
 
         const parsed = updateProfileSchema.safeParse(req.body);
         if (!parsed.success) {
