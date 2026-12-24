@@ -42,6 +42,7 @@ const authMiddleware = async (req, res, next) => {
         if (!user || !user.isActive) throw new AppError(401, 'User account is disabled or does not exist.');
 
         req.user = user;
+        req.sessionId = decoded.sessionId || null;
         next();
     } catch (error) {
         if (error.name === 'JsonWebTokenError') return next(new AppError(401, 'Invalid token.'));

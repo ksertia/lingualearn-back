@@ -417,6 +417,41 @@ router.post('/change-password', authMiddleware, authController.changePassword);
 
 /**
  * @swagger
+ * /api/v1/auth/sessions:
+ *   get:
+ *     tags: [Authentication]
+ *     summary: Liste des appareils connectés
+ *     description: Retourne l'appareil actuel (celui qui fait la requête) séparément de l'historique des autres sessions actives/passées. Aucune session n'est supprimée.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Liste retournée
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     current:
+ *                       type: object
+ *                       nullable: true
+ *                       description: Session de la requête en cours (null si le token a été émis avant l'ajout de ce suivi)
+ *                     history:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/sessions', authMiddleware, authController.getSessions);
+
+/**
+ * @swagger
  * /api/v1/auth/check-auth:
  *   get:
  *     tags: [Authentication]

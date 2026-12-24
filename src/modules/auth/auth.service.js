@@ -354,13 +354,15 @@ class AuthService {
             throw new AppError(401, 'Invalid credentials');
         }
 
-        // Reset rate limit + MAJ lastLogin + génération tokens + session — en parallèle
+        // La session doit exister avant de générer les tokens, pour que l'access
+        // token porte son sessionId (permet d'identifier "l'appareil actuel").
         const firstLogin = user.firstLogin;
+        const { sessionId } = await this.createSession(user.id, req, data.device);
+
         const [tokens] = await Promise.all([
-            this.generateTokens(user.id, user.accountType),
+            this.generateTokens(user.id, user.accountType, sessionId),
             cacheDel(rateLimitKey),
             prisma.user.update({ where: { id: user.id }, data: { firstLogin: false, lastLogin: new Date(), lastActive: new Date() } }),
-            this.createSession(user.id, req, data.device),
             this.logLoginAttempt(loginInfo, user.id, true),
             // Invalider le cache profil utilisateur
             cacheDel(`user:${user.id}:current`, `user:${user.id}:base`),
@@ -604,21 +606,62 @@ class AuthService {
         if (storedToken.expiresAt < new Date()) throw new AppError(401, 'Refresh token expired');
         if (!storedToken.user?.isActive) throw new AppError(401, 'Account disabled');
 
-        // 3. Rotation : supprimer l'ancien puis générer les nouveaux
+        // 3. Rotation : supprimer l'ancien puis générer les nouveaux (en conservant le lien de session)
         await prisma.refreshToken.delete({ where: { id: storedToken.id } });
-        return this.generateTokens(storedToken.userId, storedToken.user.accountType);
+        if (storedToken.sessionId) {
+            await prisma.session.update({
+                where: { id: storedToken.sessionId },
+                data: { lastActivity: new Date() },
+            }).catch(() => {}); // la session a pu être supprimée (logout ailleurs) — ne bloque pas le refresh
+        }
+        return this.generateTokens(storedToken.userId, storedToken.user.accountType, storedToken.sessionId);
+    }
+
+    // Liste des appareils/sessions de l'utilisateur — l'actuel distingué du reste de l'historique,
+    // aucune session n'est supprimée ici (voir logout pour la révocation).
+    async getSessions(userId, currentSessionId) {
+        const sessions = await prisma.session.findMany({
+            where: { userId },
+            orderBy: { lastActivity: 'desc' },
+            select: {
+                id: true,
+                deviceInfo: true,
+                ipAddress: true,
+                lastActivity: true,
+                expiresAt: true,
+                createdAt: true,
+            },
+        });
+
+        const now = new Date();
+        const formatted = sessions.map(s => ({
+            id: s.id,
+            isCurrent: s.id === currentSessionId,
+            isExpired: s.expiresAt < now,
+            device: s.deviceInfo || null,
+            ipAddress: s.ipAddress,
+            lastActivity: s.lastActivity,
+            createdAt: s.createdAt,
+            expiresAt: s.expiresAt,
+        }));
+
+        return {
+            current: formatted.find(s => s.isCurrent) || null,
+            history: formatted.filter(s => !s.isCurrent),
+        };
     }
 
     // ============ MÉTHODES HELPER ============
 
-    // Générer les tokens JWT
-    async generateTokens(userId, accountType) {
+    // Générer les tokens JWT (sessionId optionnel, pour relier l'access token à une Session précise)
+    async generateTokens(userId, accountType, sessionId) {
         // Access Token
         const accessToken = jwt.sign(
             {
                 userId,
                 accountType,
                 tokenType: 'access',
+                ...(sessionId ? { sessionId } : {}),
             },
             appConfig.jwtSecret,
             { expiresIn: appConfig.tokens.accessTokenExpiry },
@@ -634,11 +677,12 @@ class AuthService {
             { expiresIn: appConfig.tokens.refreshTokenExpiry },
         );
 
-        // Stocker le refresh token en base
+        // Stocker le refresh token en base (lié à la session pour garder le lien après rotation)
         await prisma.refreshToken.create({
             data: {
                 token: refreshToken,
                 userId,
+                sessionId: sessionId || null,
                 expiresAt: new Date(Date.now() + appConfig.tokens.refreshTokenExpiry * 1000),
             },
         });
@@ -666,7 +710,7 @@ class AuthService {
               }
             : null;
 
-        await prisma.session.create({
+        const session = await prisma.session.create({
             data: {
                 sessionToken,
                 userId,
@@ -676,7 +720,7 @@ class AuthService {
             },
         });
 
-        return sessionToken;
+        return { sessionToken, sessionId: session.id };
     }
 
     // Créer un code de vérification

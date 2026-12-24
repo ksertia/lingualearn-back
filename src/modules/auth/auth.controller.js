@@ -120,6 +120,12 @@ const authController = {
         });
     }),
     
+    // Liste des appareils connectés (actuel + historique)
+    getSessions: asyncHandler(async (req, res) => {
+        const result = await authService.getSessions(req.user.id, req.sessionId);
+        res.json({ success: true, data: result });
+    }),
+
     // Vérifier si l'utilisateur est connecté
     checkAuth: asyncHandler(async (req, res) => {
         res.json({

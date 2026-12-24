@@ -423,11 +423,14 @@ model RefreshToken {
   id        String   @id @default(cuid())
   token     String   @db.Text
   userId    String
+  sessionId String?
   expiresAt DateTime
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
 
   @@index([userId], map: "refresh_tokens_userId_fkey")
+  @@index([sessionId])
   @@map("refresh_tokens")
 }
 
@@ -479,15 +482,16 @@ model LoginAttempt {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  userId       String
-  sessionToken String   @unique
-  deviceInfo   Json?
-  ipAddress    String?
-  lastActivity DateTime @default(now())
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  userId        String
+  sessionToken  String         @unique
+  deviceInfo    Json?
+  ipAddress     String?
+  lastActivity  DateTime       @default(now())
+  expiresAt     DateTime
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
 
   @@index([userId], map: "sessions_userId_fkey")
   @@map("sessions")
