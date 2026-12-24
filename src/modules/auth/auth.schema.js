@@ -39,10 +39,18 @@ const addChildSchema = z.object({
         .refine(val => !val || /^\+?[0-9]{8,15}$/.test(val.replace(/[\s\-]/g, '')), 'Invalid phone number format'),
 });
 
+// Infos de l'appareil qui se connecte (app mobile), optionnel
+const deviceSchema = z.object({
+    deviceId: z.string().min(1, 'deviceId is required'),
+    deviceName: z.string().optional(),
+    platform: z.string().optional(),
+});
+
 // Login schema (loginInfo: username, email, or phone)
 const loginSchema = z.object({
     loginInfo: z.string().min(1, 'loginInfo is required'),
-    password: z.string().min(1, 'Password is required')
+    password: z.string().min(1, 'Password is required'),
+    device: deviceSchema.optional(),
 });
 
 // Forgot password schema

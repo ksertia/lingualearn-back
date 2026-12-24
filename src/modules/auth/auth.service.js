@@ -360,7 +360,7 @@ class AuthService {
             this.generateTokens(user.id, user.accountType),
             cacheDel(rateLimitKey),
             prisma.user.update({ where: { id: user.id }, data: { firstLogin: false, lastLogin: new Date(), lastActive: new Date() } }),
-            this.createSession(user.id, req),
+            this.createSession(user.id, req, data.device),
             this.logLoginAttempt(loginInfo, user.id, true),
             // Invalider le cache profil utilisateur
             cacheDel(`user:${user.id}:current`, `user:${user.id}:base`),
@@ -651,19 +651,26 @@ class AuthService {
     }
 
     // Créer une session utilisateur
-    async createSession(userId, req) {
+    async createSession(userId, req, device) {
         const sessionToken = crypto.randomBytes(64).toString('hex');
+
+        const deviceInfo = req
+            ? {
+                  userAgent: req.get('User-Agent'),
+                  ip: req.ip,
+                  ...(device ? {
+                      deviceId: device.deviceId,
+                      deviceName: device.deviceName,
+                      platform: device.platform,
+                  } : {}),
+              }
+            : null;
 
         await prisma.session.create({
             data: {
                 sessionToken,
                 userId,
-                deviceInfo: req
-                    ? {
-                          userAgent: req.get('User-Agent'),
-                          ip: req.ip,
-                      }
-                    : null,
+                deviceInfo,
                 ipAddress: req ? req.ip : null,
                 expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 jours
             },

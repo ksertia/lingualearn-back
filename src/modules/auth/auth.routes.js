@@ -61,6 +61,22 @@ const router = express.Router();
  *           type: string
  *           format: password
  *           example: password
+ *         device:
+ *           type: object
+ *           description: Infos de l'appareil qui se connecte (app mobile) — optionnel, stocké dans la session pour la gestion multi-appareils
+ *           properties:
+ *             deviceId:
+ *               type: string
+ *               description: UUID propre à l'installation
+ *               example: "550e8400-e29b-41d4-a716-446655440000"
+ *             deviceName:
+ *               type: string
+ *               example: "Téléphone Android"
+ *             platform:
+ *               type: string
+ *               example: "android"
+ *           required:
+ *             - deviceId
  *       required:
  *         - loginInfo
  *         - password
