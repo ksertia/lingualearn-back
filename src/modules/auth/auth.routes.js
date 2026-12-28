@@ -22,6 +22,7 @@ const router = express.Router();
  *         - lastName
  *         - password
  *         - accountType
+ *         - termsVersion
  *       properties:
  *         firstName:
  *           type: string
@@ -48,6 +49,10 @@ const router = express.Router();
  *           type: string
  *           enum: [admin, learner, plateform_manager, teacher]
  *           default: learner
+ *         termsVersion:
+ *           type: string
+ *           description: Version des CGU acceptée par l'utilisateur — doit correspondre à la version courante retournée par GET /api/v1/auth/terms, sinon l'inscription est refusée (code TERMS_VERSION_MISMATCH)
+ *           example: "1.0"
  *       description: "Note: email ou phone est obligatoire"
  *
  *     UserLogin:
@@ -141,6 +146,32 @@ const router = express.Router();
 
 /**
  * @swagger
+ * /api/v1/auth/terms:
+ *   get:
+ *     tags: [Authentication]
+ *     summary: Version courante des CGU
+ *     description: À appeler avant l'inscription pour afficher les CGU et récupérer la version à renvoyer dans termsVersion. Public, aucune authentification requise.
+ *     responses:
+ *       200:
+ *         description: Version courante
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     version:
+ *                       type: string
+ *                       example: "1.0"
+ */
+router.get('/terms', authController.getTerms);
+
+/**
+ * @swagger
  * /api/v1/auth/register:
  *   post:
  *     tags: [Authentication]
@@ -156,7 +187,7 @@ const router = express.Router();
  *       201:
  *         description: User successfully registered
  *       400:
- *         description: Bad request - invalid input
+ *         description: Bad request - invalid input, ou version des CGU perimee (code TERMS_VERSION_MISMATCH)
  *       409:
  *         description: Conflict - email or phone already exists
  */

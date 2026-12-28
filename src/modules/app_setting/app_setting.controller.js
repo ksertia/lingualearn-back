@@ -18,6 +18,9 @@ const ALLOWED_SETTINGS = {
     const n = parseInt(v, 10);
     if (isNaN(n) || n < 1 || n > 365) return 'La durée doit être entre 1 et 365 jours';
   },
+  terms_current_version: (v) => {
+    if (typeof v !== 'string' || !v.trim() || v.length > 20) return 'La version doit être une chaîne non vide (max 20 caractères)';
+  },
 };
 
 // PATCH /admin/settings/:key

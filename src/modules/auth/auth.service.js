@@ -18,14 +18,33 @@ async function findUserByLoginInfo(loginInfo, select) {
     return prisma.user.findUnique({ where: { username: loginInfo }, select });
 }
 
+const TERMS_DEFAULT_VERSION = '1.0';
+
+// Version courante des CGU — configurable par l'admin via PATCH /admin/settings/terms_current_version,
+// "1.0" par défaut tant qu'elle n'a jamais été définie.
+async function getCurrentTermsVersion() {
+    const setting = await prisma.appSetting.findUnique({ where: { key: 'terms_current_version' } });
+    return setting?.value || TERMS_DEFAULT_VERSION;
+}
+
 class AuthService {
+    // Version courante des CGU à afficher/faire accepter avant inscription
+    async getTerms() {
+        return { version: await getCurrentTermsVersion() };
+    }
+
     // ============ INSCRIPTION (publique — learner, admin, teacher, platform_manager) ============
     async register(data) {
-        const { email, phone, password, username, accountType, firstName, lastName, referralCode } = data;
+        const { email, phone, password, username, accountType, firstName, lastName, referralCode, termsVersion } = data;
 
         // sub_account_learner ne peut PAS s'inscrire via la route publique
         if (accountType === 'sub_account_learner') {
             throw new AppError(403, 'Child accounts must be created by the parent. Use POST /api/v1/auth/children');
+        }
+
+        const currentTermsVersion = await getCurrentTermsVersion();
+        if (termsVersion !== currentTermsVersion) {
+            throw new AppError(400, `Terms version mismatch. Current version is "${currentTermsVersion}".`, true, 'TERMS_VERSION_MISMATCH');
         }
 
         const ACCOUNT_TYPE_MAP = {
@@ -85,6 +104,8 @@ class AuthService {
                     username: finalUsername,
                     passwordHash,
                     accountType: finalAccountType,
+                    termsAcceptedVersion: termsVersion,
+                    termsAcceptedAt: new Date(),
                     profile: { create: { firstName, lastName } }
                 },
                 include: { profile: true }

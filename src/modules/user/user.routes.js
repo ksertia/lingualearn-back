@@ -168,13 +168,15 @@ router.get('/profile-filters', userController.getUsersByProfileFilters);
  *   delete:
  *     tags:
  *       - Users
- *     summary: Delete current user
- *     description: Delete the authenticated user's account
+ *     summary: Delete current user (RGPD)
+ *     description: Demande de suppression du compte — anonymise les données personnelles identifiantes (email, téléphone, username, nom/prénom) et désactive le compte. Les données liées (transactions, progression) sont conservées pour les obligations comptables/statistiques, mais ne sont plus rattachées à une personne identifiable. Déconnecte immédiatement tous les appareils.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: User successfully deleted
+ *         description: Account deleted and personal data anonymized
+ *       400:
+ *         description: Account already deleted
  *       401:
  *         description: Unauthorized
  */
@@ -304,8 +306,8 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *   delete:
  *     tags:
  *       - Users
- *     summary: Delete user by ID
- *     description: Delete a specific user's account
+ *     summary: Delete user by ID (RGPD)
+ *     description: Anonymise les données personnelles identifiantes de ce compte (email, téléphone, username, nom/prénom) et le désactive. Les données liées (transactions, progression) sont conservées mais ne sont plus rattachées à une personne identifiable.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -317,7 +319,9 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *         description: User ID
  *     responses:
  *       200:
- *         description: User successfully deleted
+ *         description: Account deleted and personal data anonymized
+ *       400:
+ *         description: Account already deleted
  *       401:
  *         description: Unauthorized
  *       403:

@@ -267,18 +267,36 @@ class UserService {
         return updated;
     }
 
+    // Suppression RGPD : anonymise les données personnelles identifiantes (email, téléphone,
+    // username, nom/prénom) plutôt que de les effacer, pour conserver l'intégrité des données
+    // liées (transactions, progression pédagogique...) nécessaires aux obligations comptables
+    // et aux statistiques. Le compte est désactivé et toutes ses sessions/tokens révoqués.
     async deleteUser(id) {
-        const user = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+        const user = await prisma.user.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
         if (!user) throw new AppError(404, 'User not found');
+        if (user.deletedAt) throw new AppError(400, 'Account already deleted');
 
         await prisma.$transaction([
-            prisma.user.update({ where: { id }, data: { isActive: false } }),
+            prisma.user.update({
+                where: { id },
+                data: {
+                    isActive: false,
+                    deletedAt: new Date(),
+                    email: null,
+                    phone: null,
+                    username: null,
+                },
+            }),
+            prisma.profile.updateMany({
+                where: { userId: id },
+                data: { firstName: 'Compte', lastName: 'supprimé', displayName: null, avatarUrl: null },
+            }),
             prisma.session.deleteMany({ where: { userId: id } }),
-            prisma.refreshToken.deleteMany({ where: { userId: id } })
+            prisma.refreshToken.deleteMany({ where: { userId: id } }),
         ]);
 
-        await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`);
-        return { success: true, message: 'User deleted successfully' };
+        await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`, `auth:user:${id}`);
+        return { success: true, message: 'Account deleted and personal data anonymized' };
     }
 
     // ─── ENFANTS ───────────────────────────────────────────────────────────────

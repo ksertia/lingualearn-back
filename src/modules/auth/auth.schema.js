@@ -20,6 +20,7 @@ const registerSchema = z.object({
         .nullable(),
     accountType: z.enum(['admin', 'learner', 'plateform_manager', 'teacher']),
     referralCode: z.string().max(20).optional().nullable(),
+    termsVersion: z.string().min(1, 'termsVersion is required — call GET /api/v1/auth/terms first'),
 }).refine(data => data.email || data.phone, {
     message: 'Either email or phone must be provided',
     path: ['email']

@@ -15,7 +15,13 @@ const {
 
 const authController = {
 
-    // Inscription 
+    // Version courante des CGU à faire accepter (public, pas besoin d'être connecté)
+    getTerms: asyncHandler(async (req, res) => {
+        const result = await authService.getTerms();
+        res.json({ success: true, data: result });
+    }),
+
+    // Inscription
     register: asyncHandler(async (req, res) => {
         const validatedData = registerSchema.parse(req.body);
         const result = await authService.register(validatedData);
