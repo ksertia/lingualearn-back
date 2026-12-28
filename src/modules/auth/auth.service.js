@@ -645,9 +645,23 @@ class AuthService {
             expiresAt: s.expiresAt,
         }));
 
+        // Un même appareil (deviceId, ou à défaut userAgent) reconnecté plusieurs fois
+        // crée plusieurs Session — on n'en garde qu'une par appareil : la session
+        // courante si elle en fait partie, sinon la plus récemment active.
+        const deviceKey = (s) => s.device?.deviceId || s.device?.userAgent || `no-device:${s.id}`;
+        const byDevice = new Map();
+        for (const s of formatted) {
+            const key = deviceKey(s);
+            const existing = byDevice.get(key);
+            if (!existing || s.isCurrent || (!existing.isCurrent && s.lastActivity > existing.lastActivity)) {
+                byDevice.set(key, s);
+            }
+        }
+        const deduped = [...byDevice.values()].sort((a, b) => b.lastActivity - a.lastActivity);
+
         return {
-            current: formatted.find(s => s.isCurrent) || null,
-            history: formatted.filter(s => !s.isCurrent),
+            current: deduped.find(s => s.isCurrent) || null,
+            history: deduped.filter(s => !s.isCurrent),
         };
     }
 
