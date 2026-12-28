@@ -52,4 +52,37 @@ cron.schedule('5 * * * *', async () => {
   }
 });
 
-console.log('[cron] Jobs planifiés : abonnements (HH:00) + paiements (HH:05)');
+// Tous les jours à 03:10 : anonymise définitivement les comptes dont la suppression a été
+// demandée il y a plus de 30 jours (délai de grâce — voir userService.deleteUser)
+const DELETION_GRACE_PERIOD_DAYS = 30;
+cron.schedule('10 3 * * *', async () => {
+  try {
+    const cutoff = new Date(Date.now() - DELETION_GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+
+    const toAnonymize = await cronPrisma.user.findMany({
+      where: { deletionRequestedAt: { lte: cutoff }, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (toAnonymize.length === 0) return;
+
+    for (const { id } of toAnonymize) {
+      await cronPrisma.$transaction([
+        cronPrisma.user.update({
+          where: { id },
+          data: { deletedAt: new Date(), email: null, phone: null, username: null },
+        }),
+        cronPrisma.profile.updateMany({
+          where: { userId: id },
+          data: { firstName: 'Compte', lastName: 'supprimé', displayName: null, avatarUrl: null },
+        }),
+      ]);
+    }
+
+    console.log(`[cron] ${toAnonymize.length} compte(s) anonymisé(s) définitivement (délai de grâce de ${DELETION_GRACE_PERIOD_DAYS}j écoulé)`);
+  } catch (err) {
+    console.error('[cron] Erreur anonymisation comptes:', err.message);
+  }
+});
+
+console.log('[cron] Jobs planifiés : abonnements (HH:00) + paiements (HH:05) + anonymisation comptes (03:10)');

@@ -168,19 +168,39 @@ router.get('/profile-filters', userController.getUsersByProfileFilters);
  *   delete:
  *     tags:
  *       - Users
- *     summary: Delete current user (RGPD)
- *     description: Demande de suppression du compte — anonymise les données personnelles identifiantes (email, téléphone, username, nom/prénom) et désactive le compte. Les données liées (transactions, progression) sont conservées pour les obligations comptables/statistiques, mais ne sont plus rattachées à une personne identifiable. Déconnecte immédiatement tous les appareils.
+ *     summary: Delete current user (RGPD, avec délai de grâce)
+ *     description: Demande de suppression du compte — désactive immédiatement le compte (déconnecte tous les appareils) mais NE touche PAS encore aux données personnelles. Un job planifié anonymise définitivement (email, téléphone, username, nom/prénom) 30 jours après la demande, sauf annulation via DELETE /me/cancel-deletion entre-temps.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Account deleted and personal data anonymized
+ *         description: Suppression demandée, anonymisation définitive dans 30 jours sauf annulation
  *       400:
- *         description: Account already deleted
+ *         description: Suppression déjà demandée ou déjà effective
  *       401:
  *         description: Unauthorized
  */
 router.delete('/me', userController.deleteUser);
+
+/**
+ * @swagger
+ * /api/v1/users/me/cancel-deletion:
+ *   post:
+ *     tags:
+ *       - Users
+ *     summary: Annuler une demande de suppression de compte
+ *     description: Réactive le compte pendant le délai de grâce de 30 jours. Impossible une fois l'anonymisation définitive effectuée par le job planifié.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Suppression annulée, compte réactivé
+ *       400:
+ *         description: Aucune suppression en attente, ou compte déjà définitivement supprimé
+ *       401:
+ *         description: Unauthorized
+ */
+router.post('/me/cancel-deletion', userController.cancelAccountDeletion);
 
 /**
  * @swagger
@@ -306,8 +326,8 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *   delete:
  *     tags:
  *       - Users
- *     summary: Delete user by ID (RGPD)
- *     description: Anonymise les données personnelles identifiantes de ce compte (email, téléphone, username, nom/prénom) et le désactive. Les données liées (transactions, progression) sont conservées mais ne sont plus rattachées à une personne identifiable.
+ *     summary: Delete user by ID (RGPD, avec délai de grâce)
+ *     description: Demande de suppression — désactive immédiatement le compte, anonymisation définitive par le job planifié 30 jours après sauf annulation via POST /:id/cancel-deletion.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -319,9 +339,9 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *         description: User ID
  *     responses:
  *       200:
- *         description: Account deleted and personal data anonymized
+ *         description: Suppression demandée, anonymisation définitive dans 30 jours sauf annulation
  *       400:
- *         description: Account already deleted
+ *         description: Suppression déjà demandée ou déjà effective
  *       401:
  *         description: Unauthorized
  *       403:
@@ -330,5 +350,35 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *         description: User not found
  */
 router.delete('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userController.deleteUser);
+
+/**
+ * @swagger
+ * /api/v1/users/{id}/cancel-deletion:
+ *   post:
+ *     tags:
+ *       - Users
+ *     summary: Annuler une demande de suppression (par ID)
+ *     description: Réactive le compte pendant le délai de grâce de 30 jours.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Suppression annulée, compte réactivé
+ *       400:
+ *         description: Aucune suppression en attente, ou compte déjà définitivement supprimé
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - can only cancel your own account deletion unless admin
+ *       404:
+ *         description: User not found
+ */
+router.post('/:id/cancel-deletion', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userController.cancelAccountDeletion);
 
 module.exports = router;

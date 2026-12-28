@@ -77,11 +77,19 @@ const userController = {
         });
     }),
     
-    // Supprimer un utilisateur
+    // Demander la suppression d'un compte (délai de grâce — voir userService.deleteUser)
     deleteUser: asyncHandler(async (req, res) => {
-        const { id } = req.params;
-        const result = await userService.deleteUser(id, req.user.id, req.user.accountType);
-        
+        const id = req.params.id || req.user.id;
+        const result = await userService.deleteUser(id);
+
+        res.json(result);
+    }),
+
+    // Annuler une demande de suppression pendant le délai de grâce
+    cancelAccountDeletion: asyncHandler(async (req, res) => {
+        const id = req.params.id || req.user.id;
+        const result = await userService.cancelAccountDeletion(id);
+
         res.json(result);
     }),
     

@@ -267,36 +267,51 @@ class UserService {
         return updated;
     }
 
-    // Suppression RGPD : anonymise les données personnelles identifiantes (email, téléphone,
-    // username, nom/prénom) plutôt que de les effacer, pour conserver l'intégrité des données
-    // liées (transactions, progression pédagogique...) nécessaires aux obligations comptables
-    // et aux statistiques. Le compte est désactivé et toutes ses sessions/tokens révoqués.
+    // Suppression RGPD, en 2 temps : demande avec délai de grâce de 30 jours, puis
+    // anonymisation réelle exécutée par le cron (voir utils/cron.js). Ici on désactive
+    // immédiatement le compte et révoque ses sessions, mais on NE touche PAS encore aux
+    // données personnelles — ça laisse le temps d'annuler via cancelAccountDeletion en cas
+    // d'erreur ou de changement d'avis.
+    static DELETION_GRACE_PERIOD_DAYS = 30;
+
     async deleteUser(id) {
-        const user = await prisma.user.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
+        const user = await prisma.user.findUnique({ where: { id }, select: { id: true, deletionRequestedAt: true, deletedAt: true } });
         if (!user) throw new AppError(404, 'User not found');
         if (user.deletedAt) throw new AppError(400, 'Account already deleted');
+        if (user.deletionRequestedAt) throw new AppError(400, 'Account deletion already requested');
 
         await prisma.$transaction([
             prisma.user.update({
                 where: { id },
-                data: {
-                    isActive: false,
-                    deletedAt: new Date(),
-                    email: null,
-                    phone: null,
-                    username: null,
-                },
-            }),
-            prisma.profile.updateMany({
-                where: { userId: id },
-                data: { firstName: 'Compte', lastName: 'supprimé', displayName: null, avatarUrl: null },
+                data: { isActive: false, deletionRequestedAt: new Date() },
             }),
             prisma.session.deleteMany({ where: { userId: id } }),
             prisma.refreshToken.deleteMany({ where: { userId: id } }),
         ]);
 
         await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`, `auth:user:${id}`);
-        return { success: true, message: 'Account deleted and personal data anonymized' };
+        return {
+            success: true,
+            message: `Account deletion requested. It will be permanently anonymized in ${UserService.DELETION_GRACE_PERIOD_DAYS} days unless cancelled.`,
+        };
+    }
+
+    // Annule une demande de suppression pendant le délai de grâce — réactive le compte.
+    // Passé le délai (une fois le cron passé et les données anonymisées), impossible
+    // d'annuler : il faudra recréer un compte.
+    async cancelAccountDeletion(id) {
+        const user = await prisma.user.findUnique({ where: { id }, select: { id: true, deletionRequestedAt: true, deletedAt: true } });
+        if (!user) throw new AppError(404, 'User not found');
+        if (user.deletedAt) throw new AppError(400, 'Account already permanently deleted, cannot be restored');
+        if (!user.deletionRequestedAt) throw new AppError(400, 'No pending deletion request for this account');
+
+        await prisma.user.update({
+            where: { id },
+            data: { isActive: true, deletionRequestedAt: null },
+        });
+
+        await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`, `auth:user:${id}`);
+        return { success: true, message: 'Account deletion cancelled, account reactivated' };
     }
 
     // ─── ENFANTS ───────────────────────────────────────────────────────────────
