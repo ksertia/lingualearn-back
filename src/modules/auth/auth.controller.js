@@ -139,6 +139,22 @@ const authController = {
         res.json(result);
     }),
 
+    // Admin : sessions d'un utilisateur quelconque
+    getUserSessions: asyncHandler(async (req, res) => {
+        const { userId } = req.params;
+        // currentSessionId de l'admin : jamais égal à une session de la cible, donc
+        // "current" sera toujours null ici — l'admin n'est "connecté" sur aucune d'elles.
+        const result = await authService.getSessions(userId, req.sessionId);
+        res.json({ success: true, data: result });
+    }),
+
+    // Admin : déconnecter à distance un appareil d'un utilisateur quelconque
+    revokeUserSession: asyncHandler(async (req, res) => {
+        const { userId, id } = req.params;
+        const result = await authService.revokeSession(userId, id, req.sessionId);
+        res.json(result);
+    }),
+
     // Vérifier si l'utilisateur est connecté
     checkAuth: asyncHandler(async (req, res) => {
         res.json({

@@ -511,6 +511,64 @@ router.delete('/sessions/:id', authMiddleware, authController.revokeSession);
 
 /**
  * @swagger
+ * /api/v1/auth/users/{userId}/sessions:
+ *   get:
+ *     tags: [Authentication]
+ *     summary: "Admin : liste des appareils connectés d'un utilisateur"
+ *     description: Identique à GET /auth/sessions mais pour n'importe quel utilisateur. Réservé à admin/plateform_manager.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Liste retournée (current sera toujours null — l'admin n'est pas connecté sur ces sessions)
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Réservé à admin/plateform_manager
+ */
+router.get('/users/:userId/sessions', authMiddleware, allowRoles('admin', 'plateform_manager'), authController.getUserSessions);
+
+/**
+ * @swagger
+ * /api/v1/auth/users/{userId}/sessions/{id}:
+ *   delete:
+ *     tags: [Authentication]
+ *     summary: "Admin : déconnecter à distance un appareil d'un utilisateur"
+ *     description: Identique à DELETE /auth/sessions/{id} mais pour n'importe quel utilisateur. Réservé à admin/plateform_manager.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: id de session retourné par GET /auth/users/{userId}/sessions
+ *     responses:
+ *       200:
+ *         description: Appareil déconnecté
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Réservé à admin/plateform_manager
+ *       404:
+ *         description: Session introuvable ou n'appartenant pas à cet utilisateur
+ */
+router.delete('/users/:userId/sessions/:id', authMiddleware, allowRoles('admin', 'plateform_manager'), authController.revokeUserSession);
+
+/**
+ * @swagger
  * /api/v1/auth/check-auth:
  *   get:
  *     tags: [Authentication]
