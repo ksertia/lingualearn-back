@@ -126,6 +126,13 @@ const authController = {
         res.json({ success: true, data: result });
     }),
 
+    // Déconnexion à distance d'un appareil (depuis l'historique des sessions)
+    revokeSession: asyncHandler(async (req, res) => {
+        const { id } = req.params;
+        const result = await authService.revokeSession(req.user.id, id, req.sessionId);
+        res.json(result);
+    }),
+
     // Vérifier si l'utilisateur est connecté
     checkAuth: asyncHandler(async (req, res) => {
         res.json({

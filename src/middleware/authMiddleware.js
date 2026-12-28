@@ -4,6 +4,22 @@ const { AppError } = require('./errorHandler');
 const { prisma } = require('../config/prisma');
 const { cacheGet, cacheSet, cacheDel, TTL } = require('../utils/cache');
 
+// Déconnexion à distance (révocation d'une session depuis un autre appareil) : l'access
+// token JWT reste valide jusqu'à expiration même après suppression de la Session en base
+// (JWT stateless), donc on marque explicitement la session comme révoquée dans Redis pour
+// un effet immédiat, sans ajouter de requête DB à chaque appel authentifié.
+const revokedSessionKey = (sessionId) => `auth:session:revoked:${sessionId}`;
+
+async function markSessionRevoked(sessionId) {
+    // TTL = durée de vie max d'un access token : inutile de garder la clé plus longtemps,
+    // un JWT plus vieux que ça serait de toute façon rejeté par jwt.verify.
+    await cacheSet(revokedSessionKey(sessionId), true, appConfig.tokens.accessTokenExpiry);
+}
+
+async function isSessionRevoked(sessionId) {
+    return Boolean(await cacheGet(revokedSessionKey(sessionId)));
+}
+
 // Cache user auth info for TTL.SHORT (5min) to avoid a DB hit on every request
 async function getCachedUser(userId) {
     const key = `auth:user:${userId}`;
@@ -35,6 +51,10 @@ const authMiddleware = async (req, res, next) => {
 
         const decoded = jwt.verify(token, appConfig.jwtSecret);
         if (decoded.tokenType !== 'access') throw new AppError(401, 'Invalid token type. Access token required.');
+
+        if (decoded.sessionId && await isSessionRevoked(decoded.sessionId)) {
+            throw new AppError(401, 'Session revoked. Please log in again.');
+        }
 
         // Redis cache hit → zero DB query on repeat requests
         const user = await getCachedUser(decoded.userId);
@@ -89,4 +109,4 @@ const allowSelfOrRoles = (paramName, ...roles) => {
     };
 };
 
-module.exports = { authMiddleware, allowRoles, allowSelfOrRoles, invalidateAuthCache };
+module.exports = { authMiddleware, allowRoles, allowSelfOrRoles, invalidateAuthCache, markSessionRevoked };

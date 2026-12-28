@@ -452,6 +452,34 @@ router.get('/sessions', authMiddleware, authController.getSessions);
 
 /**
  * @swagger
+ * /api/v1/auth/sessions/{id}:
+ *   delete:
+ *     tags: [Authentication]
+ *     summary: Déconnecter un appareil à distance
+ *     description: Révoque immédiatement la session d'un autre appareil (effet immédiat, même si son access token n'a pas encore expiré). Pour déconnecter l'appareil courant, utiliser /auth/logout à la place.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: id de session retourné par GET /auth/sessions
+ *     responses:
+ *       200:
+ *         description: Appareil déconnecté
+ *       400:
+ *         description: Tentative de révoquer l'appareil courant — utiliser /auth/logout
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Session introuvable ou n'appartenant pas à l'utilisateur
+ */
+router.delete('/sessions/:id', authMiddleware, authController.revokeSession);
+
+/**
+ * @swagger
  * /api/v1/auth/check-auth:
  *   get:
  *     tags: [Authentication]

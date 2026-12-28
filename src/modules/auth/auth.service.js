@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { prisma } = require('../../config/prisma');
 const { appConfig } = require('../../config/appConfig');
 const { AppError } = require('../../middleware/errorHandler');
-const {allowRoles} = require('../../middleware/authMiddleware');
+const {allowRoles, markSessionRevoked} = require('../../middleware/authMiddleware');
 const { emailService } = require('../../utils/emailService');
 const { logger } = require('../../utils/logger');
 const { cacheGet, cacheSet, cacheDel, TTL } = require('../../utils/cache');
@@ -663,6 +663,30 @@ class AuthService {
             current: deduped.find(s => s.isCurrent) || null,
             history: deduped.filter(s => !s.isCurrent),
         };
+    }
+
+    // Déconnexion à distance d'un appareil (ex: bouton "déconnecter" sur une entrée de
+    // l'historique des sessions). Refuse de révoquer l'appareil courant — pour ça il existe
+    // déjà /auth/logout, qui a en plus l'avantage de connaître le refreshToken à supprimer.
+    async revokeSession(userId, targetSessionId, currentSessionId) {
+        if (targetSessionId === currentSessionId) {
+            throw new AppError(400, 'Use /auth/logout to disconnect your current device');
+        }
+
+        const session = await prisma.session.findUnique({ where: { id: targetSessionId }, select: { id: true, userId: true } });
+        if (!session || session.userId !== userId) {
+            throw new AppError(404, 'Session not found');
+        }
+
+        await prisma.$transaction([
+            prisma.refreshToken.deleteMany({ where: { sessionId: targetSessionId } }),
+            prisma.session.delete({ where: { id: targetSessionId } }),
+        ]);
+
+        // Effet immédiat même si l'access token de cet appareil n'a pas encore expiré
+        await markSessionRevoked(targetSessionId);
+
+        return { success: true, message: 'Device disconnected' };
     }
 
     // ============ MÉTHODES HELPER ============
