@@ -341,6 +341,7 @@ class AuthService {
         const userSelect = {
             id: true, email: true, phone: true, username: true, passwordHash: true,
             accountType: true, parentId: true, isVerified: true, isActive: true,
+            deletionRequestedAt: true,
             firstLogin: true, lastLogin: true,
             languageProgress: { select: { status: true, overallProgress: true, startedAt: true, completedAt: true, lastAccessedAt: true, language: { select: { id: true, name: true, code: true, flagUrl: true } } }, orderBy: { lastAccessedAt: 'desc' } },
             levelProgress: { select: { status: true, progressPercentage: true, startedAt: true, completedAt: true, lastAccessedAt: true, level: { select: { id: true, name: true, code: true, index: true, languageId: true } } }, orderBy: { lastAccessedAt: 'desc' } }

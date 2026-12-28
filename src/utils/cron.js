@@ -70,12 +70,14 @@ cron.schedule('10 3 * * *', async () => {
       await cronPrisma.$transaction([
         cronPrisma.user.update({
           where: { id },
-          data: { deletedAt: new Date(), email: null, phone: null, username: null },
+          data: { isActive: false, deletedAt: new Date(), email: null, phone: null, username: null },
         }),
         cronPrisma.profile.updateMany({
           where: { userId: id },
           data: { firstName: 'Compte', lastName: 'supprimé', displayName: null, avatarUrl: null },
         }),
+        cronPrisma.session.deleteMany({ where: { userId: id } }),
+        cronPrisma.refreshToken.deleteMany({ where: { userId: id } }),
       ]);
     }
 

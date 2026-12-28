@@ -7,7 +7,7 @@ const { deriveState } = require('../progress/progress.service');
 const PROFILE_SELECT = { id: true, firstName: true, lastName: true, displayName: true, avatarUrl: true, timezone: true, preferredLanguage: true, birthDate: true };
 const STATS_SELECT   = { totalXp: true, totalCoins: true, currentStreak: true, longestStreak: true, totalStudyMinutes: true, totalExercisesCompleted: true, totalLessonsCompleted: true, totalStepsCompleted: true, totalLevelsCompleted: true, totalCertificatesEarned: true, totalBadgesEarned: true, accuracyRate: true };
 const SUB_SELECT     = { id: true, status: true, billingCycle: true, currentPeriodStart: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, plan: { select: { planCode: true, planName: true, priceMonthly: true, priceYearly: true, currency: true } } };
-const USER_BASE      = { id: true, email: true, phone: true, username: true, accountType: true, parentId: true, isVerified: true, isActive: true, firstLogin: true, lastLogin: true, lastActive: true, createdAt: true, subscriptionEndsAt: true };
+const USER_BASE      = { id: true, email: true, phone: true, username: true, accountType: true, parentId: true, isVerified: true, isActive: true, firstLogin: true, lastLogin: true, lastActive: true, createdAt: true, subscriptionEndsAt: true, deletionRequestedAt: true };
 
 class UserService {
 
@@ -268,10 +268,10 @@ class UserService {
     }
 
     // Suppression RGPD, en 2 temps : demande avec délai de grâce de 30 jours, puis
-    // anonymisation réelle exécutée par le cron (voir utils/cron.js). Ici on désactive
-    // immédiatement le compte et révoque ses sessions, mais on NE touche PAS encore aux
-    // données personnelles — ça laisse le temps d'annuler via cancelAccountDeletion en cas
-    // d'erreur ou de changement d'avis.
+    // anonymisation réelle exécutée par le cron (voir utils/cron.js). Le compte reste actif
+    // (connexion toujours possible) pendant le délai — seules les sessions en cours sont
+    // révoquées au moment de la demande. L'app peut afficher un bouton "annuler" tant que
+    // user.deletionRequestedAt est non-null (exposé par GET /users/me).
     static DELETION_GRACE_PERIOD_DAYS = 30;
 
     async deleteUser(id) {
@@ -283,7 +283,7 @@ class UserService {
         await prisma.$transaction([
             prisma.user.update({
                 where: { id },
-                data: { isActive: false, deletionRequestedAt: new Date() },
+                data: { deletionRequestedAt: new Date() },
             }),
             prisma.session.deleteMany({ where: { userId: id } }),
             prisma.refreshToken.deleteMany({ where: { userId: id } }),
@@ -296,7 +296,7 @@ class UserService {
         };
     }
 
-    // Annule une demande de suppression pendant le délai de grâce — réactive le compte.
+    // Annule une demande de suppression pendant le délai de grâce.
     // Passé le délai (une fois le cron passé et les données anonymisées), impossible
     // d'annuler : il faudra recréer un compte.
     async cancelAccountDeletion(id) {
@@ -307,11 +307,11 @@ class UserService {
 
         await prisma.user.update({
             where: { id },
-            data: { isActive: true, deletionRequestedAt: null },
+            data: { deletionRequestedAt: null },
         });
 
         await cacheDel(`user:${id}:base`, `user:${id}:details`, `user:${id}:current`, `auth:user:${id}`);
-        return { success: true, message: 'Account deletion cancelled, account reactivated' };
+        return { success: true, message: 'Account deletion cancelled' };
     }
 
     // ─── ENFANTS ───────────────────────────────────────────────────────────────

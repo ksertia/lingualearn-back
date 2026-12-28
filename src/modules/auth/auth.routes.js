@@ -200,7 +200,13 @@ router.post('/register', authController.register);
  *   post:
  *     tags: [Authentication]
  *     summary: Login user
- *     description: Authenticate user with loginInfo (email, username, or phone) and password
+ *     description: |
+ *       Authenticate user with loginInfo (email, username, or phone) and password.
+ *
+ *       Pendant le délai de grâce de 30 jours suivant une demande de suppression (voir DELETE
+ *       /users/me), le compte reste actif : l'utilisateur peut se connecter normalement et
+ *       `data.user.deletionRequestedAt` sera non-null, ce qui permet au frontend d'afficher un
+ *       bouton pour annuler la demande via POST /users/me/cancel-deletion.
  *     requestBody:
  *       required: true
  *       content:

@@ -169,7 +169,7 @@ router.get('/profile-filters', userController.getUsersByProfileFilters);
  *     tags:
  *       - Users
  *     summary: Delete current user (RGPD, avec délai de grâce)
- *     description: Demande de suppression du compte — désactive immédiatement le compte (déconnecte tous les appareils) mais NE touche PAS encore aux données personnelles. Un job planifié anonymise définitivement (email, téléphone, username, nom/prénom) 30 jours après la demande, sauf annulation via DELETE /me/cancel-deletion entre-temps.
+ *     description: Demande de suppression du compte — déconnecte tous les appareils actuels, mais le compte RESTE actif (connexion toujours possible) et ses données personnelles ne sont PAS encore touchées. GET /users/me expose alors deletionRequestedAt (non-null), pour que l'app affiche un bouton d'annulation. Un job planifié anonymise définitivement (email, téléphone, username, nom/prénom) 30 jours après la demande, sauf annulation via POST /me/cancel-deletion entre-temps.
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -189,12 +189,12 @@ router.delete('/me', userController.deleteUser);
  *     tags:
  *       - Users
  *     summary: Annuler une demande de suppression de compte
- *     description: Réactive le compte pendant le délai de grâce de 30 jours. Impossible une fois l'anonymisation définitive effectuée par le job planifié.
+ *     description: Annule la demande (deletionRequestedAt remis à null) pendant le délai de grâce de 30 jours. Impossible une fois l'anonymisation définitive effectuée par le job planifié.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Suppression annulée, compte réactivé
+ *         description: Suppression annulée
  *       400:
  *         description: Aucune suppression en attente, ou compte déjà définitivement supprimé
  *       401:
@@ -327,7 +327,7 @@ router.put('/:id', allowSelfOrRoles('id', 'admin', 'plateform_manager'), userCon
  *     tags:
  *       - Users
  *     summary: Delete user by ID (RGPD, avec délai de grâce)
- *     description: Demande de suppression — désactive immédiatement le compte, anonymisation définitive par le job planifié 30 jours après sauf annulation via POST /:id/cancel-deletion.
+ *     description: Demande de suppression — le compte reste actif, seules ses sessions actuelles sont révoquées. Anonymisation définitive par le job planifié 30 jours après sauf annulation via POST /:id/cancel-deletion.
  *     security:
  *       - bearerAuth: []
  *     parameters:
