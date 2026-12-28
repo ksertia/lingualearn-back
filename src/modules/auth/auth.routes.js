@@ -452,7 +452,7 @@ router.post('/change-password', authMiddleware, authController.changePassword);
  *   get:
  *     tags: [Authentication]
  *     summary: Liste des appareils connectés
- *     description: Retourne l'appareil actuel (celui qui fait la requête) séparément de l'historique des autres sessions actives/passées. Aucune session n'est supprimée.
+ *     description: Retourne l'appareil actuel (celui qui fait la requête) séparément de l'historique des autres sessions actives. Les sessions expirées sont nettoyées (supprimées et déconnectées) avant de construire la réponse — seules des sessions valides sont retournées.
  *     security:
  *       - bearerAuth: []
  *     responses:

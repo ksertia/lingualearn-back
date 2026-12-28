@@ -638,9 +638,26 @@ class AuthService {
         return this.generateTokens(storedToken.userId, storedToken.user.accountType, storedToken.sessionId);
     }
 
-    // Liste des appareils/sessions de l'utilisateur — l'actuel distingué du reste de l'historique,
-    // aucune session n'est supprimée ici (voir logout pour la révocation).
+    // Liste des appareils/sessions de l'utilisateur — l'actuel distingué du reste de
+    // l'historique. Les sessions expirées sont nettoyées (supprimées + révoquées) à chaque
+    // appel plutôt que simplement masquées, pour ne jamais afficher un appareil "fantôme".
     async getSessions(userId, currentSessionId) {
+        const now = new Date();
+
+        const expired = await prisma.session.findMany({
+            where: { userId, expiresAt: { lt: now } },
+            select: { id: true },
+        });
+
+        if (expired.length > 0) {
+            const expiredIds = expired.map(s => s.id);
+            await prisma.$transaction([
+                prisma.refreshToken.deleteMany({ where: { sessionId: { in: expiredIds } } }),
+                prisma.session.deleteMany({ where: { id: { in: expiredIds } } }),
+            ]);
+            await Promise.all(expiredIds.map(id => markSessionRevoked(id)));
+        }
+
         const sessions = await prisma.session.findMany({
             where: { userId },
             orderBy: { lastActivity: 'desc' },
@@ -654,11 +671,9 @@ class AuthService {
             },
         });
 
-        const now = new Date();
         const formatted = sessions.map(s => ({
             id: s.id,
             isCurrent: s.id === currentSessionId,
-            isExpired: s.expiresAt < now,
             device: s.deviceInfo || null,
             ipAddress: s.ipAddress,
             lastActivity: s.lastActivity,
