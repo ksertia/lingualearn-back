@@ -638,25 +638,29 @@ class AuthService {
         return this.generateTokens(storedToken.userId, storedToken.user.accountType, storedToken.sessionId);
     }
 
+    // Supprime (+ révoque dans Redis) les sessions expirées correspondant à `where`,
+    // pour ne jamais laisser trainer un appareil "fantôme" dans une liste.
+    async _cleanupExpiredSessions(where) {
+        const expired = await prisma.session.findMany({
+            where: { ...where, expiresAt: { lt: new Date() } },
+            select: { id: true },
+        });
+
+        if (expired.length === 0) return;
+
+        const expiredIds = expired.map(s => s.id);
+        await prisma.$transaction([
+            prisma.refreshToken.deleteMany({ where: { sessionId: { in: expiredIds } } }),
+            prisma.session.deleteMany({ where: { id: { in: expiredIds } } }),
+        ]);
+        await Promise.all(expiredIds.map(id => markSessionRevoked(id)));
+    }
+
     // Liste des appareils/sessions de l'utilisateur — l'actuel distingué du reste de
     // l'historique. Les sessions expirées sont nettoyées (supprimées + révoquées) à chaque
     // appel plutôt que simplement masquées, pour ne jamais afficher un appareil "fantôme".
     async getSessions(userId, currentSessionId) {
-        const now = new Date();
-
-        const expired = await prisma.session.findMany({
-            where: { userId, expiresAt: { lt: now } },
-            select: { id: true },
-        });
-
-        if (expired.length > 0) {
-            const expiredIds = expired.map(s => s.id);
-            await prisma.$transaction([
-                prisma.refreshToken.deleteMany({ where: { sessionId: { in: expiredIds } } }),
-                prisma.session.deleteMany({ where: { id: { in: expiredIds } } }),
-            ]);
-            await Promise.all(expiredIds.map(id => markSessionRevoked(id)));
-        }
+        await this._cleanupExpiredSessions({ userId });
 
         const sessions = await prisma.session.findMany({
             where: { userId },
@@ -698,6 +702,52 @@ class AuthService {
         return {
             current: deduped.find(s => s.isCurrent) || null,
             history: deduped.filter(s => !s.isCurrent),
+        };
+    }
+
+    // Admin : liste plate et paginée de toutes les sessions actives, tous utilisateurs
+    // confondus, avec les infos de base de l'utilisateur propriétaire. Pas de notion de
+    // "current"/"history" ici — c'est une vue globale, pas "mes appareils".
+    async getAllSessions({ page = 1, limit = 20 } = {}) {
+        await this._cleanupExpiredSessions({});
+
+        const take = parseInt(limit);
+        const skip = (parseInt(page) - 1) * take;
+
+        const [sessions, total] = await prisma.$transaction([
+            prisma.session.findMany({
+                orderBy: { lastActivity: 'desc' },
+                skip,
+                take,
+                select: {
+                    id: true,
+                    deviceInfo: true,
+                    ipAddress: true,
+                    lastActivity: true,
+                    expiresAt: true,
+                    createdAt: true,
+                    user: {
+                        select: {
+                            id: true, email: true, phone: true, username: true, accountType: true,
+                            profile: { select: { firstName: true, lastName: true } },
+                        },
+                    },
+                },
+            }),
+            prisma.session.count(),
+        ]);
+
+        return {
+            sessions: sessions.map(s => ({
+                id: s.id,
+                device: s.deviceInfo || null,
+                ipAddress: s.ipAddress,
+                lastActivity: s.lastActivity,
+                createdAt: s.createdAt,
+                expiresAt: s.expiresAt,
+                user: s.user,
+            })),
+            pagination: { page: parseInt(page), limit: take, total, pages: Math.ceil(total / take) },
         };
     }
 

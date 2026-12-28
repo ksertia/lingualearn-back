@@ -139,6 +139,13 @@ const authController = {
         res.json(result);
     }),
 
+    // Admin : vue globale paginée de toutes les sessions actives, tous utilisateurs confondus
+    getAllSessions: asyncHandler(async (req, res) => {
+        const { page, limit } = req.query;
+        const result = await authService.getAllSessions({ page, limit });
+        res.json({ success: true, data: result });
+    }),
+
     // Admin : sessions d'un utilisateur quelconque
     getUserSessions: asyncHandler(async (req, res) => {
         const { userId } = req.params;

@@ -511,6 +511,36 @@ router.delete('/sessions/:id', authMiddleware, authController.revokeSession);
 
 /**
  * @swagger
+ * /api/v1/auth/admin/sessions:
+ *   get:
+ *     tags: [Authentication]
+ *     summary: "Admin : vue globale de toutes les sessions actives"
+ *     description: Liste plate et paginée de toutes les sessions actives, tous utilisateurs confondus, avec les infos de base de l'utilisateur propriétaire de chaque session. Réservé à admin/plateform_manager.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *     responses:
+ *       200:
+ *         description: Liste paginée retournée
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Réservé à admin/plateform_manager
+ */
+router.get('/admin/sessions', authMiddleware, allowRoles('admin', 'plateform_manager'), authController.getAllSessions);
+
+/**
+ * @swagger
  * /api/v1/auth/users/{userId}/sessions:
  *   get:
  *     tags: [Authentication]
