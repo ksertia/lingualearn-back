@@ -402,7 +402,10 @@ router.get('/children/:childId/languages', authMiddleware, allowRoles('learner')
  * /api/v1/languages/children/{childId}/progress:
  *   get:
  *     summary: Progression complète d'un enfant (parent uniquement)
- *     description: Retourne langue → niveau → thème → sous-thème avec taux de complétion calculé à chaque niveau
+ *     description: >
+ *       Retourne data.stats (XP, pièces, séries, minutes d'étude, exercices/leçons/niveaux complétés,
+ *       certificats, badges, taux de réussite — agrégats globaux) et data.languages (toutes les langues
+ *       de l'enfant → niveau → thème → sous-thème en cours, avec taux de complétion calculé à chaque niveau)
  *     tags: [Languages]
  *     security:
  *       - bearerAuth: []

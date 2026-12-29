@@ -167,12 +167,31 @@ async function _computeCurrentProgress(userId) {
     const pct = (val) => Math.round(Number(val ?? 0));
 
     // 1 query — all assigned languages
-    const allLangs = await prisma.userLanguageProgress.findMany({
-        where: { userId },
-        orderBy: { lastAccessedAt: 'desc' },
-        include: { language: { select: { id: true, name: true, code: true, flagUrl: true } } }
-    });
-    if (!allLangs.length) return null;
+    const [allLangs, userStats] = await Promise.all([
+        prisma.userLanguageProgress.findMany({
+            where: { userId },
+            orderBy: { lastAccessedAt: 'desc' },
+            include: { language: { select: { id: true, name: true, code: true, flagUrl: true } } }
+        }),
+        prisma.userStats.findUnique({ where: { userId } }),
+    ]);
+
+    const stats = userStats ? {
+        totalXp: Number(userStats.totalXp),
+        totalCoins: userStats.totalCoins,
+        currentStreak: userStats.currentStreak,
+        longestStreak: userStats.longestStreak,
+        totalStudyMinutes: userStats.totalStudyMinutes,
+        totalExercisesCompleted: userStats.totalExercisesCompleted,
+        totalLessonsCompleted: userStats.totalLessonsCompleted,
+        totalStepsCompleted: userStats.totalStepsCompleted,
+        totalLevelsCompleted: userStats.totalLevelsCompleted,
+        totalCertificatesEarned: userStats.totalCertificatesEarned,
+        totalBadgesEarned: userStats.totalBadgesEarned,
+        accuracyRate: userStats.accuracyRate !== null ? pct(userStats.accuracyRate) : null,
+    } : null;
+
+    if (!allLangs.length) return { stats, languages: [] };
 
     const languageIds = allLangs.map(l => l.languageId);
 
@@ -259,7 +278,9 @@ async function _computeCurrentProgress(userId) {
         return {
             language: {
                 id: lp.language.id, name: lp.language.name, code: lp.language.code, flagUrl: lp.language.flagUrl,
-                progressPercentage: pct(lp.overallProgress), lastAccessedAt: lp.lastAccessedAt,
+                status: lp.status, progressPercentage: pct(lp.overallProgress),
+                totalXp: lp.totalXp, totalTimeMinutes: lp.totalTimeMinutes,
+                startedAt: lp.startedAt, completedAt: lp.completedAt, lastAccessedAt: lp.lastAccessedAt,
             },
             level: currentLevel ? {
                 id: currentLevel.level.id, name: currentLevel.level.name, code: currentLevel.level.code,
@@ -276,7 +297,7 @@ async function _computeCurrentProgress(userId) {
         };
     });
 
-    return languages;
+    return { stats, languages };
 }
 
 // Vue parent : progression actuelle de son enfant

@@ -47,7 +47,11 @@ router.get('/my-children', allowRoles('learner'), (req, res, next) => { res.set(
  * /api/v1/users/my-progress:
  *   get:
  *     summary: Progression actuelle de l'enfant connecté
- *     description: Retourne la langue/niveau/thème/sous-thème en cours + taux de finition. Accessible au parent et à l'enfant.
+ *     description: >
+ *       Retourne data.stats (XP, pièces, séries, minutes d'étude, exercices/leçons/niveaux complétés,
+ *       certificats, badges, taux de réussite — agrégats globaux tous langues confondues) et
+ *       data.languages (toutes les langues de l'enfant, chacune avec son statut/XP/temps passé/dates
+ *       + le niveau/thème/sous-thème en cours et leur taux de finition). Accessible au parent et à l'enfant.
  *     tags: [Users]
  *     security:
  *       - bearerAuth: []
